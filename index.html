@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102f3c">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-title" content="Shift End">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Shift-End Calculator · Adient Normal</title>
+  <link rel="icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header><div class="container appbar">
+    <div class="brand"><img src="./icon-192.png" alt="" width="36" height="36">Adient Normal</div>
+    <button type="button" class="toolbar" id="settings-button">Settings</button>
+  </div></header>
+  <main class="container">
+    <div class="heading">
+      <div><h1>Shift-end calculator</h1><p>Rivian seating · Central time</p></div>
+      <button type="button" class="secondary" id="share-button">Share app</button>
+    </div>
+    <noscript><p class="warning">Enable JavaScript to use the calculator.</p></noscript>
+    <div class="workspace">
+      <section class="panel" aria-labelledby="entry-title">
+        <div class="panel-head"><h2 id="entry-title">Production checkpoint</h2><small class="shift-tag" id="shift" hidden></small></div>
+        <form id="checkpoint" autocomplete="off" novalidate>
+          <label for="checkpointTime">Checkpoint time</label>
+          <div class="time-row"><input type="time" name="checkpointTime" id="checkpointTime" required><button id="now-button" class="secondary" type="button">Use now</button></div>
+          <small id="elapsed" hidden></small>
+          <div class="grid counts">
+            <label>Adient good carsets<input type="number" name="adientBuilt" min="0" step="1" inputmode="numeric" placeholder="Enter count" required></label>
+            <label>Rivian carsets built<input type="number" name="rivianBuilt" min="0" step="1" inputmode="numeric" placeholder="Enter count" required></label>
+            <label>Live SRS good units<input type="number" name="liveSrs" min="0" step="1" inputmode="numeric" placeholder="Enter units" required></label>
+            <label>Paid direct HPCS<input type="number" name="hpcs" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="hpcs-help"></label>
+          </div>
+          <p class="note" id="hpcs-help">HPCS is paid direct labor hours so far ÷ good carsets built.</p>
+          <details id="adjustments">
+            <summary>Breaks &amp; overrides</summary>
+            <div class="grid">
+              <label>Rivian break minutes taken<input type="number" name="breakTaken" min="0" step="any" inputmode="numeric" placeholder="0"><small>As of the Rivian count.</small></label>
+              <label>Rivian break minutes ahead<input type="number" name="breakAhead" min="0" step="any" inputmode="numeric" placeholder="0"><small id="cutoff-help">Before the pull cutoff.</small></label>
+              <label>Earlier Rivian count time<input type="time" name="countTime"><small>Defaults to checkpoint time.</small></label>
+              <label>Expected SRS pulls<input type="number" name="expectedPulls" min="0" step="1" inputmode="numeric" placeholder="Auto"><small>Remaining units through the cutoff.</small></label>
+              <label class="full">Adient pace override<input type="number" name="paceOverride" min="0" step="any" inputmode="decimal" placeholder="Use observed pace"><small id="pace-help">Enter 0 for a production stop.</small></label>
+            </div>
+            <label id="run-through" class="checkbox">Run through the 2:00 PM break <input type="checkbox" name="runThrough"></label>
+          </details>
+          <p id="input-error" class="warning" role="alert" hidden></p>
+          <div class="actions"><button class="primary" type="submit">Calculate forecast</button><button class="quiet" id="clear-button" type="button">Clear</button></div>
+        </form>
+      </section>
+
+      <section class="results" aria-label="Forecast and coverage">
+        <div class="forecast" id="forecast" tabindex="-1">
+          <div class="panel-head"><h2>Shift forecast</h2><span class="badge" id="status">Awaiting checkpoint</span></div>
+          <dl class="times">
+            <div><dt id="stop-label">Stop building</dt><dd id="stop">—</dd><small id="stop-day" hidden></small></div>
+            <div><dt id="clock-label">Clock out</dt><dd id="clock">—</dd><small id="clock-day" hidden></small></div>
+          </dl>
+          <p id="forecast-message">Enter the checkpoint time and counts to project the earliest shift end.</p>
+          <div id="timeline" hidden>
+            <div class="track" aria-hidden="true"><span id="build-track"></span><span id="handoff-track"></span></div>
+            <div class="track-labels"><small id="shift-start"></small><small id="shift-end"></small></div>
+          </div>
+          <div class="line-hours"><span id="line-label">Line hours to stop</span><strong id="line-hours">—</strong></div>
+        </div>
+        <p id="andon" class="warning" role="status" hidden></p>
+        <div class="panel coverage">
+          <div class="panel-head"><h2>Coverage &amp; labor</h2><small id="basis" hidden></small></div>
+          <dl class="metrics">
+            <div><dt>More carsets needed</dt><dd id="needed">—</dd></div>
+            <div><dt>SRS at next start</dt><dd id="srs">—</dd><small id="floor"></small></div>
+            <div><dt>Paid direct HPCS</dt><dd id="hpcs">—</dd><small id="goal"></small></div>
+          </dl>
+          <p id="labor-note" class="note labor-note" hidden></p>
+          <details>
+            <summary>Forecast details</summary>
+            <dl class="details">
+              <div><dt>Adient build pace</dt><dd id="adient-pace">—</dd></div>
+              <div><dt id="rivian-total-label">Projected Rivian shift total</dt><dd id="rivian-total">—</dd></div>
+              <div><dt>Rivian JPH at count time</dt><dd id="rivian-pace">—</dd></div>
+              <div><dt id="pulls-label">Expected SRS pulls</dt><dd id="pulls">—</dd></div>
+              <div><dt>SRS at next start if building stops now</dt><dd id="srs-now">—</dd></div>
+              <div><dt>Paid 5S &amp; handoff</dt><dd id="handoff">—</dd></div>
+            </dl>
+            <p class="note" id="scheduled-note" hidden></p>
+          </details>
+        </div>
+        <p class="note" id="release-note" hidden>Recheck live SRS and remaining pulls before releasing the crew.</p>
+      </section>
+    </div>
+  </main>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-head"><div><h2 id="settings-title">Operating settings</h2><p class="note">Settings are saved in this browser.</p></div><button type="button" class="quiet close" id="close-settings" aria-label="Close settings">×</button></div>
+    <form id="settings-form" autocomplete="off" novalidate>
+      <div class="dialog-body">
+        <h3>Production targets</h3><div id="targets" class="grid"></div>
+        <h3>Paid direct crew</h3><div id="crew" class="grid"></div>
+        <details id="schedule"><summary>Shift schedules</summary><div id="schedules"></div></details>
+        <p class="note">Day line time excludes the 9:00 AM break, 11:00 AM lunch and 2:00 PM break. The 2:00 PM break can be marked as run-through. Night shift uses elapsed clock time.</p>
+        <p id="settings-error" class="warning" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions"><button type="button" class="quiet" id="defaults-button">Load defaults</button><button type="submit" class="primary">Save settings</button></div>
+    </form>
+  </dialog>
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <form method="dialog" class="dialog-body"><h2 id="share-title">Share the app</h2><label for="share-url">App link</label><input id="share-url" type="url" readonly><div class="actions"><button class="secondary">Done</button></div></form>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="announcement" class="visually-hidden" role="status"></div>
+</body>
+</html>
