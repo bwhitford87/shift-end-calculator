@@ -138,6 +138,7 @@ function laborNote(result, input) {
 }
 
 function render(result, input, showError) {
+  const adientTotal = el('adient-total');
   const shift = getShift(input.checkpointTime, settings);
   const paceBasis = shift?.name === 'Night' && input.adientBreakTaken == null ? 'clock' : 'line';
   const elapsed = shift ? adientElapsedMinutes(shift, input) : null;
@@ -160,6 +161,7 @@ function render(result, input, showError) {
     text('status', showError ? 'Check inputs' : 'Awaiting checkpoint');
     text('forecast-message', showError ? result.error.message : 'Enter the checkpoint time and counts to project the earliest shift end.');
     for (const id of ['line-hours','needed','srs','hpcs','adient-pace','rivian-total','rivian-pace','pulls','srs-now']) text(id,'—');
+    if (adientTotal) adientTotal.textContent = '—';
     for (const id of ['basis','labor-note','andon','scheduled-note']) show(id,'');
     for (const id of ['stop','clock']) renderClock(id,null);
     el('timeline').hidden = true;
@@ -198,6 +200,7 @@ function render(result, input, showError) {
   const current = basis?.hpcs == null && input.hpcs !== null ? 'Current HPCS entered: ' + input.hpcs.toFixed(2) + '. ' : '';
   show('labor-note',current + laborNote(result,input));
   text('adient-pace',result.pace.toFixed(1) + ' / ' + paceBasis + ' hr');
+  if (adientTotal) adientTotal.textContent = basis ? whole.format(input.adientBuilt + basis.more) + ' carsets' : '—';
   text('rivian-total',whole.format(result.rivianTotal) + ' carsets');
   text('rivian-pace',result.rivianObserved === null ? '—' : result.rivianObserved.toFixed(1) + ' JPH');
   text('pulls',whole.format(result.pulls) + ' units');
