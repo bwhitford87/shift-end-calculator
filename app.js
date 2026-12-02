@@ -1,4 +1,4 @@
-import { calculate, defaults, getShift, lineMinutes, settingsError } from './calculator.js';
+import { adientElapsedMinutes, calculate, defaults, getShift, settingsError } from './calculator.js?v=adient-breaks';
 
 const el = id => document.getElementById(id);
 const text = (id, value) => { el(id).textContent = value; };
@@ -12,7 +12,10 @@ const dialog = el('settings-dialog');
 const key = 'shift-end.settings.v1';
 const central = new Intl.DateTimeFormat('en-GB', {timeZone:'America/Chicago', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 const whole = new Intl.NumberFormat('en-US', {maximumFractionDigits:0});
-const fields = ['adientBuilt','rivianBuilt','liveSrs','hpcs','breakTaken','breakAhead','expectedPulls','paceOverride'];
+const fields = [
+  'adientBuilt','rivianBuilt','liveSrs','hpcs','breakTaken','breakAhead',
+  'adientBreakTaken','adientBreakAhead','expectedPulls','paceOverride',
+];
 let settings = restore();
 let submitted = false;
 let toastTimer;
@@ -41,6 +44,7 @@ function restore() {
 }
 
 function number(field) {
+  if (!field) return null;
   if (field.validity.badInput) return NaN;
   return field.value === '' ? null : field.valueAsNumber;
 }
@@ -124,9 +128,10 @@ function laborNote(result, input) {
 
 function render(result, input, showError) {
   const shift = getShift(input.checkpointTime, settings);
-  const paceBasis = shift?.name === 'Night' ? 'clock' : 'line';
+  const paceBasis = shift?.name === 'Night' && input.adientBreakTaken == null ? 'clock' : 'line';
+  const elapsed = shift ? adientElapsedMinutes(shift, input) : null;
   show('shift', shift ? shift.name + ' shift' : '');
-  show('elapsed', shift ? duration(lineMinutes(shift, shift.start, shift.checkpoint, input.runThrough)) + ' of ' + paceBasis + ' time since shift start.' : '');
+  show('elapsed', elapsed !== null ? duration(elapsed) + ' of ' + paceBasis + ' time since shift start.' : '');
   el('run-through').hidden = shift?.name === 'Night';
   text('line-label', (shift ? shift.name + ' line' : 'Line') + ' hours to stop');
   text('cutoff-help', shift ? 'Before the ' + clock(shift.cutoff) + ' pull cutoff.' : 'Before the pull cutoff.');

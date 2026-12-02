@@ -72,6 +72,13 @@ export function lineMinutes(shift, from, to, runThrough) {
   return minutes;
 }
 
+export function adientElapsedMinutes(shift, input) {
+  const taken = input.adientBreakTaken;
+  if (taken == null) return lineMinutes(shift, shift.start, shift.checkpoint, input.runThrough);
+  const elapsed = shift.checkpoint - shift.start;
+  return count(taken) && taken <= elapsed ? elapsed - taken : null;
+}
+
 const invalid = (field, message) => ({ error: { field, message } });
 
 export function calculate(input, settings) {
@@ -88,13 +95,21 @@ export function calculate(input, settings) {
   if (input.expectedPulls !== null && !count(input.expectedPulls)) return invalid('expectedPulls', 'Enter a whole number for expected pulls or leave it blank.');
 
   const { checkpoint, rivianStart, rivianEnd, cutoff, crew } = shift;
+  const elapsed = adientElapsedMinutes(shift, input);
+  if (elapsed === null) {
+    return invalid('adientBreakTaken', 'Enter 0 to ' + (checkpoint - shift.start) + ' whole Adient break minutes taken or leave it blank.');
+  }
+  const adientBreakAhead = input.adientBreakAhead;
+  const remaining = shift.end - checkpoint;
+  if (adientBreakAhead != null && (!count(adientBreakAhead) || adientBreakAhead > remaining)) {
+    return invalid('adientBreakAhead', 'Enter 0 to ' + remaining + ' whole Adient break minutes ahead or leave it blank.');
+  }
   const reading = clockMinutes(input.countTime);
   const countAt = reading === null ? checkpoint : shift.name === 'Night' ? onShiftDay(reading, rivianStart) : reading;
   const countElapsed = countAt - rivianStart;
   if (countAt > checkpoint || countElapsed < 0) return invalid('countTime', 'Use a Rivian count time from this shift at or before the checkpoint.');
   if (countElapsed === 0 && input.rivianBuilt !== 0) return invalid('rivianBuilt', 'At Rivian shift start, enter zero carsets or a later count time.');
 
-  const elapsed = lineMinutes(shift, shift.start, checkpoint, input.runThrough);
   const pace = input.paceOverride ?? (elapsed ? input.adientBuilt * 60 / elapsed : 0);
   const breakAhead = input.breakAhead ?? 0;
   const rivianTotal = Math.ceil(input.rivianBuilt + settings.rivianJph * Math.max(0, rivianEnd - countAt - breakAhead) / 60);
@@ -106,13 +121,16 @@ export function calculate(input, settings) {
   const paidHours = input.hpcs !== null && crew !== null && input.adientBuilt > 0 ? input.hpcs * input.adientBuilt : null;
   if (![pace, rivianTotal, pulls, needed, paidHours ?? 0].every(Number.isFinite)) return invalid('settings', 'Check the entered counts and rates.');
 
-  const latest = shift.end - checkpoint - settings.handoff;
+  const latest = remaining - settings.handoff;
   let earliest = null;
   let atScheduledEnd = null;
   let onHpcsGoal = null;
   for (let minutes = 0; minutes <= latest; minutes += 1) {
     const stop = checkpoint + minutes;
-    const buildMinutes = lineMinutes(shift, checkpoint, stop, input.runThrough);
+    // An entered allowance reserves all those minutes before the projected stop.
+    const buildMinutes = adientBreakAhead == null
+      ? lineMinutes(shift, checkpoint, stop, input.runThrough)
+      : Math.max(0, minutes - adientBreakAhead);
     const more = Math.floor(buildMinutes * pace / 60 + 1e-9);
     const hpcs = paidHours === null ? null : (paidHours + crew * (minutes + settings.handoff) / 60) / (input.adientBuilt + more);
     const option = {
@@ -126,7 +144,7 @@ export function calculate(input, settings) {
   }
 
   const andon = [];
-  if (shift.name === 'Day' && earliest) {
+  if (shift.name === 'Day' && earliest && adientBreakAhead == null) {
     if (earliest.stop >= 830 && earliest.stop <= 840) andon.push('5S through break and go home');
     if (earliest.stop > 840 && earliest.stop <= 855) {
       andon.push(input.runThrough ? '2:00 PM break marked as run-through' : 'Planned stop falls in the 2:00–2:15 PM break');

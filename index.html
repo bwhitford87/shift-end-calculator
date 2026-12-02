@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./icon-180.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=adient-breaks"></script>
 </head>
 <body>
   <header><div class="container appbar">
@@ -42,6 +42,9 @@
           <details id="adjustments">
             <summary>Breaks &amp; overrides</summary>
             <div class="grid">
+              <label>Adient break minutes taken<input type="number" name="adientBreakTaken" min="0" step="1" inputmode="numeric" placeholder="Shift default"><small>Breaks taken before the checkpoint.</small></label>
+              <label>Adient break minutes ahead<input type="number" name="adientBreakAhead" min="0" step="1" inputmode="numeric" placeholder="Shift default"><small>Breaks to allow before stopping the build.</small></label>
+              <small class="full">Leave Adient break minutes blank to use the day schedule or night clock time. Enter 0 for no break minutes.</small>
               <label>Rivian break minutes taken<input type="number" name="breakTaken" min="0" step="any" inputmode="numeric" placeholder="0"><small>As of the Rivian count.</small></label>
               <label>Rivian break minutes ahead<input type="number" name="breakAhead" min="0" step="any" inputmode="numeric" placeholder="0"><small id="cutoff-help">Before the pull cutoff.</small></label>
               <label>Earlier Rivian count time<input type="time" name="countTime"><small>Defaults to checkpoint time.</small></label>
@@ -102,7 +105,7 @@
         <h3>Production targets</h3><div id="targets" class="grid"></div>
         <h3>Paid direct crew</h3><div id="crew" class="grid"></div>
         <details id="schedule"><summary>Shift schedules</summary><div id="schedules"></div></details>
-        <p class="note">Day line time excludes the 9:00 AM break, 11:00 AM lunch and 2:00 PM break. The 2:00 PM break can be marked as run-through. Night shift uses elapsed clock time.</p>
+        <p class="note">By default, day line time excludes the 9:00 AM break, 11:00 AM lunch and 2:00 PM break. The 2:00 PM break can be marked as run-through. Night shift defaults to elapsed clock time.</p>
         <p id="settings-error" class="warning" role="alert" hidden></p>
       </div>
       <div class="dialog-actions"><button type="button" class="quiet" id="defaults-button">Load defaults</button><button type="submit" class="primary">Save settings</button></div>
