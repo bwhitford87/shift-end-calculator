@@ -2,7 +2,7 @@ const DAY = 1440;
 const dayBreaks = [[540, 555], [660, 690], [840, 855]];
 
 export const defaults = Object.freeze({
-  srsFloor: 230, unitsPerCarset: 1, hpcsGoal: 2.06, handoff: 15,
+  srsFloor: 235, unitsPerCarset: 1, hpcsGoal: 2.06, handoff: 15,
   margin: 0, dayCrew: 65, nightCrew: null, rivianJph: 19,
   dayStart: '07:00', dayEnd: '15:30', nightStart: '18:30', nightEnd: '03:00',
   rivianDayStart: '06:30', rivianDayEnd: '17:00', rivianDayCutoff: '16:30',
@@ -114,12 +114,13 @@ export function calculate(input, settings) {
   const breakAhead = input.breakAhead ?? 0;
   const rivianTotal = Math.ceil(input.rivianBuilt + settings.rivianJph * Math.max(0, rivianEnd - countAt - breakAhead) / 60);
   const pulls = input.expectedPulls ?? Math.ceil(settings.rivianJph * Math.max(0, cutoff - checkpoint - breakAhead) * settings.unitsPerCarset / 60);
-  const needed = Math.max(0, rivianTotal + settings.margin - input.adientBuilt, Math.ceil((settings.srsFloor + pulls - input.liveSrs) / settings.unitsPerCarset));
+  const needed = Math.max(0, Math.ceil((settings.srsFloor + pulls - input.liveSrs) / settings.unitsPerCarset));
+  const rivianNeeded = Math.max(0, rivianTotal + settings.margin - input.adientBuilt);
   const netRivianElapsed = countElapsed - (input.breakTaken ?? 0);
   const rivianObserved = netRivianElapsed > 0 ? input.rivianBuilt * 60 / netRivianElapsed : null;
   const srsIfStoppedNow = input.liveSrs - pulls;
   const paidHours = input.hpcs !== null && crew !== null && input.adientBuilt > 0 ? input.hpcs * input.adientBuilt : null;
-  if (![pace, rivianTotal, pulls, needed, paidHours ?? 0].every(Number.isFinite)) return invalid('settings', 'Check the entered counts and rates.');
+  if (![pace, rivianTotal, pulls, needed, rivianNeeded, paidHours ?? 0].every(Number.isFinite)) return invalid('settings', 'Check the entered counts and rates.');
 
   const latest = remaining - settings.handoff;
   let earliest = null;
@@ -134,7 +135,7 @@ export function calculate(input, settings) {
     const more = Math.floor(buildMinutes * pace / 60 + 1e-9);
     const hpcs = paidHours === null ? null : (paidHours + crew * (minutes + settings.handoff) / 60) / (input.adientBuilt + more);
     const option = {
-      stop, clockOut: stop + settings.handoff, more, hpcs,
+      stop, clockOut: stop + settings.handoff, more, hpcs, rivianShort: Math.max(0, rivianNeeded - more),
       srs: srsIfStoppedNow + more * settings.unitsPerCarset, lineTime: elapsed + buildMinutes,
     };
     if (minutes === latest) atScheduledEnd = option;
@@ -153,6 +154,7 @@ export function calculate(input, settings) {
   let status = 'covered';
   if (latest < 0) status = 'handoff';
   else if (!earliest) status = pace === 0 ? 'no-pace' : 'short';
+  else if (earliest.rivianShort > 0) status = 'rivian-short';
   else if (input.liveSrs < settings.srsFloor) status = 'low-srs';
   else if (needed === 0) status = 'ready';
   return { shift, status, pace, needed, rivianTotal, rivianObserved, pulls, srsIfStoppedNow, earliest, atScheduledEnd, onHpcsGoal, andon };

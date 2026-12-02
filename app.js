@@ -1,4 +1,4 @@
-import { adientElapsedMinutes, calculate, defaults, getShift, settingsError } from './calculator.js?v=adient-breaks';
+import { adientElapsedMinutes, calculate, defaults, getShift, settingsError } from './calculator.js?v=srs-target';
 
 const el = id => document.getElementById(id);
 const text = (id, value) => { el(id).textContent = value; };
@@ -9,7 +9,7 @@ const show = (id, value) => {
 const form = el('checkpoint');
 const settingsForm = el('settings-form');
 const dialog = el('settings-dialog');
-const key = 'shift-end.settings.v1';
+const key = 'shift-end.settings.v2';
 const central = new Intl.DateTimeFormat('en-GB', {timeZone:'America/Chicago', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 const whole = new Intl.NumberFormat('en-US', {maximumFractionDigits:0});
 const fields = [
@@ -36,7 +36,9 @@ form.elements.hpcs.closest('.grid').append(crewLabel);
 
 function restore() {
   try {
-    const saved = JSON.parse(localStorage.getItem(key));
+    const current = localStorage.getItem(key);
+    const saved = JSON.parse(current ?? localStorage.getItem('shift-end.settings.v1'));
+    if (current === null && saved?.srsFloor === 230) saved.srsFloor = defaults.srsFloor;
     const candidate = { ...defaults, ...saved };
     if (!settingsError(candidate)) return candidate;
   } catch { /* Local storage is optional. */ }
@@ -95,21 +97,30 @@ function toast(message) {
   toastTimer = setTimeout(() => show('toast',''), 3600);
 }
 
-function forecastState(result, input) {
+function forecastState(result) {
   const { earliest, status, atScheduledEnd, needed, shift } = result;
+  const target = whole.format(settings.srsFloor) + ' SRS';
+  const plan = earliest || atScheduledEnd;
+  const shortfall = plan?.rivianShort ?? 0;
+  const rivianNote = shortfall > 0
+    ? ' This plan leaves the Rivian build target ' + whole.format(shortfall) + (shortfall === 1 ? ' carset short.' : ' carsets short.')
+    : '';
   switch (status) {
     case 'handoff':
       return ['Handoff exceeds shift','The ' + settings.handoff + '-minute handoff exceeds the time left in the shift. ' + (shift.end - settings.handoff >= shift.start ? 'The scheduled stop time has passed.' : 'Check the 5S & handoff setting.')];
     case 'no-pace':
-      return ['No build pace', whole.format(needed) + ' more carsets are needed. The scheduled times below leave those carsets uncovered. Enter a pace override if production will resume.'];
+      return ['No build pace', 'Build ' + whole.format(needed) + ' more to reach ' + target + '. Enter a pace override if production will resume.' + rivianNote];
     case 'short':
-      return ['Short at shift end','Projected to finish ' + whole.format(needed - atScheduledEnd.more) + ' good carsets short by ' + withDay(shift.end, shift.checkpoint) + '. The scheduled times leave a shortfall.'];
-    case 'low-srs':
-      return ['Below SRS floor','Live SRS is ' + whole.format(settings.srsFloor - input.liveSrs) + ' units below the floor. Build ' + whole.format(earliest.more) + ' more carsets to cover demand and restore the buffer.'];
+      return ['SRS short at shift end', 'Projected to finish ' + whole.format(settings.srsFloor - atScheduledEnd.srs) + ' SRS units below target by ' + withDay(shift.end, shift.checkpoint) + '.' + rivianNote];
     case 'ready':
-      return ['Ready to stop','This checkpoint covers projected Rivian demand and the SRS floor. Clock-out includes ' + settings.handoff + ' min for 5S.'];
-    default:
-      return ['Projected coverage','Build ' + whole.format(earliest.more) + ' more good carsets, then allow ' + settings.handoff + ' min for 5S and handoff.'];
+      return ['Ready to stop','This checkpoint projects at least ' + target + ' at next shift start. Clock-out includes ' + settings.handoff + ' min for 5S.'];
+    default: {
+      const badge = shortfall > 0 ? 'Rivian short at SRS stop' : 'SRS target on track';
+      const message = earliest.more > 0
+        ? 'Build ' + whole.format(earliest.more) + ' more to reach the next-shift SRS target, then allow ' + settings.handoff + ' min for 5S and handoff.'
+        : 'This checkpoint projects at least ' + target + ' at next shift start.';
+      return [badge, message + rivianNote];
+    }
   }
 }
 
@@ -136,7 +147,7 @@ function render(result, input, showError) {
   text('line-label', (shift ? shift.name + ' line' : 'Line') + ' hours to stop');
   text('cutoff-help', shift ? 'Before the ' + clock(shift.cutoff) + ' pull cutoff.' : 'Before the pull cutoff.');
   text('pace-help', 'Carsets per ' + (shift ? paceBasis : 'line (day) or clock (night)') + ' hour. Enter 0 for a production stop.');
-  text('floor', 'Floor ' + whole.format(settings.srsFloor));
+  text('floor', 'Target ' + whole.format(settings.srsFloor));
   text('goal', settings.hpcsGoal > 0 ? 'Goal ' + settings.hpcsGoal.toFixed(2) : 'Hours per carset');
   text('handoff', settings.handoff + ' min');
   text('rivian-total-label', 'Projected Rivian total at ' + settings.rivianJph + ' JPH');
@@ -158,7 +169,7 @@ function render(result, input, showError) {
 
   const { earliest, atScheduledEnd } = result;
   const basis = earliest || atScheduledEnd;
-  const [state, message] = forecastState(result,input);
+  const [state, message] = forecastState(result);
   el('forecast').dataset.tone = ['covered','ready'].includes(result.status) ? 'good' : 'warn';
   text('status',state);
   text('forecast-message',message);
@@ -249,7 +260,7 @@ function setting(parent, name, caption) {
 }
 
 for (const [name, caption] of [
-  ['srsFloor','Minimum good SRS units'],['unitsPerCarset','SRS units per good carset'],
+  ['srsFloor','Next-shift SRS target'],['unitsPerCarset','SRS units per good carset'],
   ['rivianJph','Forecast Rivian JPH'],['margin','Carsets above Rivian'],
   ['hpcsGoal','Paid direct HPCS goal'],['handoff','Paid 5S & handoff minutes'],
 ]) setting(el('targets'), name, caption);
