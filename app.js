@@ -17,6 +17,20 @@ let settings = restore();
 let submitted = false;
 let toastTimer;
 
+const crewLabel = document.createElement('label');
+const crewInput = document.createElement('input');
+crewInput.type = 'number';
+crewInput.name = 'shiftCrew';
+crewInput.min = '0';
+crewInput.step = '1';
+crewInput.inputMode = 'numeric';
+crewInput.placeholder = 'Enter paid direct crew size';
+const crewCaption = document.createTextNode('Paid direct crew size');
+crewLabel.className = 'full';
+crewLabel.hidden = true;
+crewLabel.append(crewCaption, crewInput);
+form.elements.hpcs.closest('.grid').append(crewLabel);
+
 function restore() {
   try {
     const saved = JSON.parse(localStorage.getItem(key));
@@ -97,9 +111,9 @@ function forecastState(result, input) {
 
 function laborNote(result, input) {
   const { earliest, atScheduledEnd, onHpcsGoal, shift } = result;
-  if (!atScheduledEnd) return '';
+  if (!atScheduledEnd) return 'Projected HPCS is unavailable because the handoff exceeds the time left in the shift.';
   if (input.hpcs === null) return 'Enter current HPCS to see the labor forecast.';
-  if (shift.crew === null) return 'Enter the ' + shift.name.toLowerCase() + ' paid direct crew in Settings to forecast HPCS.';
+  if (shift.crew === null) return 'Enter the paid direct crew size under your checkpoint to forecast HPCS.';
   if (!input.adientBuilt) return 'The HPCS forecast requires at least one good carset already built.';
   if (earliest && settings.hpcsGoal > 0 && earliest.hpcs > settings.hpcsGoal) {
     if (onHpcsGoal) return 'To meet the HPCS goal, build ' + whole.format(onHpcsGoal.more - earliest.more) + ' more carsets beyond the earliest stop and clock out at ' + withDay(onHpcsGoal.clockOut, shift.checkpoint) + '.';
@@ -165,7 +179,8 @@ function render(result, input, showError) {
   text('needed',whole.format(result.needed));
   text('srs',basis ? whole.format(basis.srs) : '—');
   text('hpcs',basis?.hpcs != null ? basis.hpcs.toFixed(2) : '—');
-  show('labor-note',laborNote(result,input));
+  const current = basis?.hpcs == null && input.hpcs !== null ? 'Current HPCS entered: ' + input.hpcs.toFixed(2) + '. ' : '';
+  show('labor-note',current + laborNote(result,input));
   text('adient-pace',result.pace.toFixed(1) + ' / ' + paceBasis + ' hr');
   text('rivian-total',whole.format(result.rivianTotal) + ' carsets');
   text('rivian-pace',result.rivianObserved === null ? '—' : result.rivianObserved.toFixed(1) + ' JPH');
@@ -177,7 +192,22 @@ function render(result, input, showError) {
 
 function refresh() {
   const input = readCheckpoint();
-  let result = calculate(input, settings);
+  const shift = getShift(input.checkpointTime, settings);
+  const needsCrew = shift?.crew === null && input.hpcs !== null;
+  crewLabel.hidden = !needsCrew;
+  let assumptions = settings;
+  let invalidCrew = false;
+  if (needsCrew) {
+    const key = shift.name === 'Night' ? 'nightCrew' : 'dayCrew';
+    if (crewInput.dataset.shift !== key) crewInput.value = '';
+    crewInput.dataset.shift = key;
+    crewCaption.textContent = shift.name + ' shift paid direct crew size';
+    const crew = number(crewInput);
+    invalidCrew = crew !== null && (!Number.isSafeInteger(crew) || crew < 0);
+    if (!invalidCrew) assumptions = { ...settings, [key]: crew };
+  }
+  let result = calculate(input, assumptions);
+  if (!result.error && invalidCrew) result = {error:{field:'shiftCrew', message:'Enter a whole number for paid direct crew size.'}};
   if (form.elements.countTime.validity.badInput) result = {error:{field:'countTime', message:'Enter a complete Rivian count time or clear the field.'}};
   for (const element of form.querySelectorAll('[aria-invalid]')) {
     element.removeAttribute('aria-invalid');
