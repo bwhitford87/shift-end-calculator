@@ -1,4 +1,4 @@
-import { adientElapsedMinutes, calculate, defaults, getShift, settingsError } from './calculator.js?v=srs-target';
+import { adientElapsedMinutes, calculate, defaults, getShift, MIN_SRS_TARGET, settingsError } from './calculator.js?v=srs-210';
 
 const el = id => document.getElementById(id);
 const text = (id, value) => { el(id).textContent = value; };
@@ -254,7 +254,7 @@ function setting(parent, name, caption) {
     const decimal = ['hpcsGoal','rivianJph'].includes(name);
     input.step = decimal ? 'any' : '1';
     input.inputMode = decimal ? 'decimal' : 'numeric';
-    input.min = name === 'srsFloor' ? '230' : name === 'unitsPerCarset' ? '1' : '0';
+    input.min = name === 'srsFloor' ? String(MIN_SRS_TARGET) : name === 'unitsPerCarset' ? '1' : '0';
   }
   input.required = !['dayCrew','nightCrew','hpcsGoal'].includes(name);
   if (!input.required) input.placeholder = 'Optional';

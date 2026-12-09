@@ -1,3 +1,5 @@
+export const MIN_SRS_TARGET = 210;
+
 const DAY = 1440;
 const dayBreaks = [[540, 555], [660, 690], [840, 855]];
 
@@ -23,7 +25,7 @@ const nonnegative = value => Number.isFinite(value) && value >= 0;
 const count = value => Number.isSafeInteger(value) && value >= 0;
 
 export function settingsError(settings) {
-  if (!count(settings.srsFloor) || settings.srsFloor < 230) return 'Set the SRS floor to at least 230.';
+  if (!count(settings.srsFloor) || settings.srsFloor < MIN_SRS_TARGET) return `Set the next-shift SRS target to a whole number of at least ${MIN_SRS_TARGET}.`;
   if (!count(settings.unitsPerCarset) || settings.unitsPerCarset < 1) return 'Enter at least one SRS unit per carset.';
   if (!count(settings.handoff) || settings.handoff > 510 || !count(settings.margin)) return 'Check 5S minutes and the extra carset target.';
   if ((settings.hpcsGoal !== null && !nonnegative(settings.hpcsGoal)) || !nonnegative(settings.rivianJph) || settings.rivianJph === 0) {
