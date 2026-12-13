@@ -24,6 +24,10 @@ const targetLabel = document.createElement('label');
 const targetInput = document.createElement('input');
 targetInput.type = 'number'; targetInput.name = 'srsTarget'; targetInput.min = '0'; targetInput.step = '1'; targetInput.inputMode = 'numeric'; targetInput.required = true;
 targetLabel.textContent = 'Next-shift SRS target'; targetLabel.className = 'full'; targetLabel.append(targetInput); form.elements.hpcs.closest('.grid').append(targetLabel);
+const jphLabel = document.createElement('label');
+const jphInput = document.createElement('input');
+jphInput.type = 'number'; jphInput.name = 'rivianForecastJph'; jphInput.min = '0'; jphInput.step = 'any'; jphInput.inputMode = 'decimal'; jphInput.required = true;
+jphLabel.textContent = 'Forecast Rivian JPH'; jphLabel.className = 'full'; jphLabel.append(jphInput); targetLabel.after(jphLabel);
 const crewLabel = document.createElement('label');
 const crewInput = document.createElement('input');
 crewInput.type = 'number';
@@ -155,7 +159,7 @@ function render(result, input, showError, settings) {
   text('floor', Number.isSafeInteger(settings.srsFloor) && settings.srsFloor >= 0 ? 'Target ' + whole.format(settings.srsFloor) : 'Enter a valid target');
   text('goal', settings.hpcsGoal > 0 ? 'Goal ' + settings.hpcsGoal.toFixed(2) : 'Hours per carset');
   text('handoff', settings.handoff + ' min');
-  text('rivian-total-label', 'Projected Rivian total at ' + settings.rivianJph + ' JPH');
+  text('rivian-total-label', Number.isFinite(settings.rivianJph) && settings.rivianJph > 0 ? 'Projected Rivian total at ' + settings.rivianJph + ' JPH' : 'Projected Rivian shift total');
   text('pulls-label', shift ? 'Expected pulls through ' + clock(shift.cutoff) : 'Expected SRS pulls');
 
   if (result.error) {
@@ -220,7 +224,8 @@ function refresh() {
   const needsCrew = shift?.crew === null && input.hpcs !== null;
   crewLabel.hidden = !needsCrew;
   const target = number(form.elements.srsTarget);
-  let assumptions = { ...settings, srsFloor: target };
+  const rivianJph = number(form.elements.rivianForecastJph);
+  let assumptions = { ...settings, srsFloor: target, rivianJph };
   let invalidCrew = false;
   if (needsCrew) {
     const key = shift.name === 'Night' ? 'nightCrew' : 'dayCrew';
@@ -231,7 +236,7 @@ function refresh() {
     invalidCrew = crew !== null && (!Number.isSafeInteger(crew) || crew < 0);
     if (!invalidCrew) assumptions = { ...assumptions, [key]: crew };
   }
-  let result = Number.isSafeInteger(target) && target >= 0 ? calculate(input, assumptions) : {error:{field:'srsTarget',message:'Enter a nonnegative whole number for the SRS target.'}};
+  let result = !Number.isSafeInteger(target) || target < 0 ? {error:{field:'srsTarget',message:'Enter a nonnegative whole number for the SRS target.'}} : !Number.isFinite(rivianJph) || rivianJph <= 0 ? {error:{field:'rivianForecastJph',message:'Enter a positive Rivian forecast JPH.'}} : calculate(input, assumptions);
   if (!result.error && invalidCrew) result = {error:{field:'shiftCrew', message:'Enter a whole number for paid direct crew size.'}};
   if (form.elements.countTime.validity.badInput) result = {error:{field:'countTime', message:'Enter a complete Rivian count time or clear the field.'}};
   for (const element of form.querySelectorAll('[aria-invalid]')) {
@@ -295,7 +300,8 @@ function fillSettings(values) {
 
 function openSettings() {
   const target = number(form.elements.srsTarget);
-  fillSettings(Number.isSafeInteger(target) && target >= 0 ? {...settings,srsFloor:target} : settings);
+  const rivianJph = number(form.elements.rivianForecastJph);
+  fillSettings({...settings, srsFloor: Number.isSafeInteger(target) && target >= 0 ? target : settings.srsFloor, rivianJph: Number.isFinite(rivianJph) && rivianJph > 0 ? rivianJph : settings.rivianJph});
   dialog.showModal();
 }
 
@@ -325,6 +331,7 @@ el('now-button').onclick = () => {
 el('clear-button').onclick = () => {
   form.reset();
   form.elements.srsTarget.value = settings.srsFloor;
+  form.elements.rivianForecastJph.value = settings.rivianJph;
   submitted = false;
   el('adjustments').open = false;
   text('announcement','Checkpoint cleared.');
@@ -348,6 +355,7 @@ settingsForm.addEventListener('submit', event => {
   }
   settings = next;
   form.elements.srsTarget.value = settings.srsFloor;
+  form.elements.rivianForecastJph.value = settings.rivianJph;
   dialog.close();
   try {
     localStorage.setItem(key,JSON.stringify(settings));
@@ -375,6 +383,7 @@ el('share-button').onclick = async () => {
 
 form.reset();
 form.elements.srsTarget.value = settings.srsFloor;
+form.elements.rivianForecastJph.value = settings.rivianJph;
 const now = central.format(new Date());
 if (getShift(now,settings)) form.elements.checkpointTime.value = now;
 refresh();
