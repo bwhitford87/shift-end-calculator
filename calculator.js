@@ -128,7 +128,10 @@ export function calculate(input, settings) {
   let earliest = null;
   let atScheduledEnd = null;
   let onHpcsGoal = null;
-  for (let minutes = 0; minutes <= latest; minutes += 1) {
+  let afterScheduledEnd = null;
+  const nextStart = shift.name === 'Day' ? clockMinutes(settings.nightStart) : DAY + clockMinutes(settings.dayStart);
+  const whatIfLatest = nextStart - checkpoint - settings.handoff;
+  for (let minutes = 0; minutes <= Math.max(latest, whatIfLatest); minutes += 1) {
     const stop = checkpoint + minutes;
     // An entered allowance reserves all those minutes before the projected stop.
     const buildMinutes = adientBreakAhead == null
@@ -140,6 +143,11 @@ export function calculate(input, settings) {
       stop, clockOut: stop + settings.handoff, more, hpcs, rivianShort: Math.max(0, rivianNeeded - more),
       srs: srsIfStoppedNow + more * settings.unitsPerCarset, lineTime: elapsed + buildMinutes,
     };
+    if (minutes > latest) {
+      if (!earliest && more >= needed) afterScheduledEnd = option;
+      if (earliest || afterScheduledEnd) break;
+      continue;
+    }
     if (minutes === latest) atScheduledEnd = option;
     if (more < needed) continue;
     if (earliest === null) earliest = option;
@@ -159,5 +167,5 @@ export function calculate(input, settings) {
   else if (earliest.rivianShort > 0) status = 'rivian-short';
   else if (input.liveSrs < settings.srsFloor) status = 'low-srs';
   else if (needed === 0) status = 'ready';
-  return { shift, status, pace, needed, rivianTotal, rivianObserved, pulls, srsIfStoppedNow, earliest, atScheduledEnd, onHpcsGoal, andon };
+  return { shift, status, pace, needed, rivianTotal, rivianObserved, pulls, srsIfStoppedNow, earliest, atScheduledEnd, onHpcsGoal, afterScheduledEnd, andon };
 }
