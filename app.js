@@ -1,4 +1,4 @@
-import { adientElapsedMinutes, calculate, defaults, getShift, MIN_SRS_TARGET, settingsError } from './calculator.js?v=srs-210';
+import { adientElapsedMinutes, calculate, defaults, getShift, MIN_SRS_TARGET, settingsError } from './calculator.js?v=custom-srs-v2';
 
 const el = id => document.getElementById(id);
 const text = (id, value) => { el(id).textContent = value; };
@@ -20,6 +20,10 @@ let settings = restore();
 let submitted = false;
 let toastTimer;
 
+const targetLabel = document.createElement('label');
+const targetInput = document.createElement('input');
+targetInput.type = 'number'; targetInput.name = 'srsTarget'; targetInput.min = '0'; targetInput.step = '1'; targetInput.inputMode = 'numeric'; targetInput.required = true;
+targetLabel.textContent = 'Next-shift SRS target'; targetLabel.className = 'full'; targetLabel.append(targetInput); form.elements.hpcs.closest('.grid').append(targetLabel);
 const crewLabel = document.createElement('label');
 const crewInput = document.createElement('input');
 crewInput.type = 'number';
@@ -97,7 +101,7 @@ function toast(message) {
   toastTimer = setTimeout(() => show('toast',''), 3600);
 }
 
-function forecastState(result) {
+function forecastState(result, settings) {
   const { earliest, status, atScheduledEnd, needed, shift } = result;
   const target = whole.format(settings.srsFloor) + ' SRS';
   const plan = earliest || atScheduledEnd;
@@ -137,7 +141,7 @@ function laborNote(result, input) {
   return 'Projected HPCS includes paid clock time through 5S and handoff.';
 }
 
-function render(result, input, showError) {
+function render(result, input, showError, settings) {
   const adientTotal = el('adient-total');
   const shift = getShift(input.checkpointTime, settings);
   const paceBasis = shift?.name === 'Night' && input.adientBreakTaken == null ? 'clock' : 'line';
@@ -171,7 +175,7 @@ function render(result, input, showError) {
 
   const { earliest, atScheduledEnd } = result;
   const basis = earliest || atScheduledEnd;
-  const [state, message] = forecastState(result);
+  const [state, message] = forecastState(result, settings);
   el('forecast').dataset.tone = ['covered','ready'].includes(result.status) ? 'good' : 'warn';
   text('status',state);
   text('forecast-message',message);
@@ -214,7 +218,8 @@ function refresh() {
   const shift = getShift(input.checkpointTime, settings);
   const needsCrew = shift?.crew === null && input.hpcs !== null;
   crewLabel.hidden = !needsCrew;
-  let assumptions = settings;
+  const target = number(form.elements.srsTarget);
+  let assumptions = { ...settings, srsFloor: target };
   let invalidCrew = false;
   if (needsCrew) {
     const key = shift.name === 'Night' ? 'nightCrew' : 'dayCrew';
@@ -223,9 +228,9 @@ function refresh() {
     crewCaption.textContent = shift.name + ' shift paid direct crew size';
     const crew = number(crewInput);
     invalidCrew = crew !== null && (!Number.isSafeInteger(crew) || crew < 0);
-    if (!invalidCrew) assumptions = { ...settings, [key]: crew };
+    if (!invalidCrew) assumptions = { ...assumptions, [key]: crew };
   }
-  let result = calculate(input, assumptions);
+  let result = Number.isSafeInteger(target) && target >= 0 ? calculate(input, assumptions) : {error:{field:'srsTarget',message:'Enter a nonnegative whole number for the SRS target.'}};
   if (!result.error && invalidCrew) result = {error:{field:'shiftCrew', message:'Enter a whole number for paid direct crew size.'}};
   if (form.elements.countTime.validity.badInput) result = {error:{field:'countTime', message:'Enter a complete Rivian count time or clear the field.'}};
   for (const element of form.querySelectorAll('[aria-invalid]')) {
@@ -240,7 +245,7 @@ function refresh() {
     field.setAttribute('aria-errormessage','input-error');
   }
   show('input-error', showError && result.error.message);
-  render(result,input,showError);
+  render(result,input,showError,assumptions);
   return result;
 }
 
@@ -288,7 +293,8 @@ function fillSettings(values) {
 }
 
 function openSettings() {
-  fillSettings(settings);
+  const target = number(form.elements.srsTarget);
+  fillSettings(Number.isSafeInteger(target) && target >= 0 ? {...settings,srsFloor:target} : settings);
   dialog.showModal();
 }
 
@@ -317,6 +323,7 @@ el('now-button').onclick = () => {
 };
 el('clear-button').onclick = () => {
   form.reset();
+  form.elements.srsTarget.value = settings.srsFloor;
   submitted = false;
   el('adjustments').open = false;
   text('announcement','Checkpoint cleared.');
@@ -339,6 +346,7 @@ settingsForm.addEventListener('submit', event => {
     return;
   }
   settings = next;
+  form.elements.srsTarget.value = settings.srsFloor;
   dialog.close();
   try {
     localStorage.setItem(key,JSON.stringify(settings));
@@ -365,6 +373,7 @@ el('share-button').onclick = async () => {
 };
 
 form.reset();
+form.elements.srsTarget.value = settings.srsFloor;
 const now = central.format(new Date());
 if (getShift(now,settings)) form.elements.checkpointTime.value = now;
 refresh();
