@@ -1,4 +1,4 @@
-import { adientElapsedMinutes, calculate, defaults, getShift, MIN_SRS_TARGET, settingsError } from './calculator.js?v=custom-srs-v2';
+import { adientElapsedMinutes, calculate, defaults, getShift, MIN_SRS_TARGET, settingsError } from './calculator.js?v=custom-srs-v3';
 
 const el = id => document.getElementById(id);
 const text = (id, value) => { el(id).textContent = value; };
@@ -152,7 +152,7 @@ function render(result, input, showError, settings) {
   text('line-label', (shift ? shift.name + ' line' : 'Line') + ' hours to stop');
   text('cutoff-help', shift ? 'Before the ' + clock(shift.cutoff) + ' pull cutoff.' : 'Before the pull cutoff.');
   text('pace-help', 'Carsets per ' + (shift ? paceBasis : 'line (day) or clock (night)') + ' hour. Enter 0 for a production stop.');
-  text('floor', 'Target ' + whole.format(settings.srsFloor));
+  text('floor', Number.isSafeInteger(settings.srsFloor) && settings.srsFloor >= 0 ? 'Target ' + whole.format(settings.srsFloor) : 'Enter a valid target');
   text('goal', settings.hpcsGoal > 0 ? 'Goal ' + settings.hpcsGoal.toFixed(2) : 'Hours per carset');
   text('handoff', settings.handoff + ' min');
   text('rivian-total-label', 'Projected Rivian total at ' + settings.rivianJph + ' JPH');
@@ -178,7 +178,8 @@ function render(result, input, showError, settings) {
   const [state, message] = forecastState(result, settings);
   el('forecast').dataset.tone = ['covered','ready'].includes(result.status) ? 'good' : 'warn';
   text('status',state);
-  text('forecast-message',message);
+  const extra = result.afterScheduledEnd;
+  text('forecast-message',message + (earliest ? '' : extra ? ' What-if overtime: stop building at ' + withDay(extra.stop,shift.checkpoint) + ', clock out at ' + withDay(extra.clockOut,shift.checkpoint) + ' to reach ' + whole.format(extra.srs) + ' SRS units' + (extra.hpcs == null ? '' : ', projected HPCS ' + extra.hpcs.toFixed(2)) + '. Assumes unchanged pace, pulls and break allowances; not an approved extension.' : ' No target-ready stop and handoff projected before the next Adient shift.'));
   // Show the scheduled plan when the forecast cannot find a coverage-ready stop.
   const plannedStop = shift.end - settings.handoff;
   const displayStop = earliest?.stop ?? (plannedStop >= shift.start ? plannedStop : null);
