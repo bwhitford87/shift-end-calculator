@@ -1,4 +1,4 @@
-import { adientElapsedMinutes, calculate, defaults, getShift, MIN_SRS_TARGET, settingsError } from './calculator.js?v=custom-srs-v3';
+import { adientElapsedMinutes, calculate, defaults, getShift, MIN_SRS_TARGET, settingsError } from './calculator.js?v=main-screen-jph-v5';
 
 const el = id => document.getElementById(id);
 const text = (id, value) => { el(id).textContent = value; };
@@ -20,14 +20,6 @@ let settings = restore();
 let submitted = false;
 let toastTimer;
 
-const targetLabel = document.createElement('label');
-const targetInput = document.createElement('input');
-targetInput.type = 'number'; targetInput.name = 'srsTarget'; targetInput.min = '0'; targetInput.step = '1'; targetInput.inputMode = 'numeric'; targetInput.required = true;
-targetLabel.textContent = 'Next-shift SRS target'; targetLabel.className = 'full'; targetLabel.append(targetInput); form.elements.hpcs.closest('.grid').append(targetLabel);
-const jphLabel = document.createElement('label');
-const jphInput = document.createElement('input');
-jphInput.type = 'number'; jphInput.name = 'rivianForecastJph'; jphInput.min = '0'; jphInput.step = 'any'; jphInput.inputMode = 'decimal'; jphInput.required = true;
-jphLabel.textContent = 'Forecast Rivian JPH'; jphLabel.className = 'full'; jphLabel.append(jphInput); targetLabel.after(jphLabel);
 const crewLabel = document.createElement('label');
 const crewInput = document.createElement('input');
 crewInput.type = 'number';

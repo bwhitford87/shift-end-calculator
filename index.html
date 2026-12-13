@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./icon-180.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js?v=custom-srs-v4"></script>
+  <script type="module" src="./app.js?v=main-screen-jph-v5"></script>
 </head>
 <body>
   <header><div class="container appbar">
@@ -37,6 +37,8 @@
             <label>Rivian carsets built<input type="number" name="rivianBuilt" min="0" step="1" inputmode="numeric" placeholder="Enter count" required></label>
             <label>Live SRS good units<input type="number" name="liveSrs" min="0" step="1" inputmode="numeric" placeholder="Enter units" required></label>
             <label>Paid direct HPCS<input type="number" name="hpcs" min="0" step="any" inputmode="decimal" placeholder="Optional" aria-describedby="hpcs-help"></label>
+            <label class="full" for="srsTarget">Next-shift SRS target<input id="srsTarget" name="srsTarget" type="number" min="0" step="1" inputmode="numeric" value="235" required></label>
+            <label class="full" for="rivianForecastJph">Forecast Rivian JPH<input id="rivianForecastJph" name="rivianForecastJph" type="number" min="0" step="any" inputmode="decimal" value="19" required><small>Adjust the forecast rate for remaining Rivian pulls.</small></label>
           </div>
           <p class="note" id="hpcs-help">HPCS is paid direct labor hours so far ÷ good carsets built.</p>
           <details id="adjustments">
