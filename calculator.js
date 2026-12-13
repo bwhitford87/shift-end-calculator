@@ -1,4 +1,4 @@
-export const MIN_SRS_TARGET = 210;
+export const MIN_SRS_TARGET = 0;
 
 const DAY = 1440;
 const dayBreaks = [[540, 555], [660, 690], [840, 855]];
